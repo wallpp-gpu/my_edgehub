@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+    <meta charset="UTF-8"
+    <title>EdgeHub</title>
+</head>
+
+<body>
+    <h1>EdgeHub Dashboard</h1>
+
+    <p>CPU: <span id="cpu">--</span>%</p>
+
+    <p>
+        Memory:
+        <span id="memory_used">--</span>
+        /
+        <span id="memory_total">--</span>
+        MB
+    </p>
+
+    <p>
+        Temperature:
+        <span id="temperature">--</span> C
+    </p>
+
+    <p>
+        Uptime:
+        <span id="uptime">--</span> s
+    </p>
+
+    <script>
+        const ws = new WebSocket("ws://" + location.host + "/ws");
+
+        ws.onopen = function(){
+            console.log("WebSocket connected");      //日志
+        };
+        ws.onmessage = function(event){              //从json中获得数据
+            const data = JSON.parse(event.data);
+            document.getElementById("cpu").textContent = data.cpu_usage;         //document.getElementById("cpu")相当于找元素
+            document.getElementById("memory_used").textContent = data.memory_used_mb;  //.textContent = data.cpu_usage;相当于将--替换为数据
+            document.getElementById("memory_total").textContent = data.memory_total_mb;
+            document.getElementById("temperature").textContent = data.temperature_c;
+            document.getElementById("uptime").textContent = data.uptime;
+        };
+        ws.onclose = function(){
+            console.log("WebSocket closed");
+        }
+    </script>
+    <h2>Radxa a7a Emedded server</h2>
+    <p>Edge is runnig.</p>
+</body>
+
+</html>
