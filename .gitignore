@@ -7,3 +7,8 @@ cmake-build-*/
 .vscode/
 .idea/
 *.log
+
+# Local build and runtime files
+/edgehub-run/
+/storage/
+/data/*.db-*
