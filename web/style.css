@@ -1,0 +1,479 @@
+
+/* ========================================
+   全局样式
+   ======================================== */
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+
+    min-height: 100vh;
+
+    font-family:
+        Arial,
+        "Microsoft YaHei",
+        sans-serif;
+
+    background: #0f172a;
+
+    color: #e2e8f0;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+
+/* ========================================
+   页面顶部
+   ======================================== */
+
+header {
+    padding: 24px 32px;
+
+    background: #111827;
+
+    border-bottom: 1px solid #334155;
+}
+
+header h1 {
+    margin: 0;
+
+    font-size: 32px;
+
+    color: #60a5fa;
+
+    letter-spacing: 1px;
+}
+
+header p {
+    margin: 8px 0 14px;
+
+    color: #94a3b8;
+}
+
+#connection {
+    color: #4ade80;
+
+    font-size: 14px;
+}
+
+
+/* ========================================
+   导航栏
+   ======================================== */
+
+nav {
+    display: flex;
+
+    flex-wrap: wrap;
+
+    gap: 12px;
+
+    padding: 16px 32px;
+
+    background: #1e293b;
+
+    border-bottom: 1px solid #334155;
+}
+
+
+/* ========================================
+   按钮
+   ======================================== */
+
+button {
+    border: none;
+
+    border-radius: 6px;
+
+    background: #2563eb;
+
+    color: white;
+
+    padding: 10px 18px;
+
+    font-size: 14px;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s,
+        opacity 0.2s;
+}
+
+button:hover {
+    background: #1d4ed8;
+}
+
+button:disabled {
+    opacity: 0.45;
+
+    cursor: not-allowed;
+}
+
+.button-group {
+    display: flex;
+
+    flex-wrap: wrap;
+
+    gap: 12px;
+
+    margin-top: 20px;
+}
+
+.start-button {
+    background: #15803d;
+}
+
+.start-button:hover:not(:disabled) {
+    background: #166534;
+}
+
+.stop-button {
+    background: #b91c1c;
+}
+
+.stop-button:hover:not(:disabled) {
+    background: #991b1b;
+}
+
+
+/* ========================================
+   主体内容
+   ======================================== */
+
+main {
+    max-width: 1200px;
+
+    min-height: 65vh;
+
+    margin: auto;
+
+    padding: 24px;
+}
+
+.page > h2 {
+    margin-top: 0;
+
+    margin-bottom: 24px;
+
+    font-size: 24px;
+
+    font-weight: 600;
+}
+
+
+/* ========================================
+   网格布局
+   ======================================== */
+
+.grid {
+    display: grid;
+
+    grid-template-columns:
+        repeat(auto-fit, minmax(220px, 1fr));
+
+    gap: 16px;
+
+    margin-bottom: 16px;
+}
+
+
+/* ========================================
+   数据卡片
+   ======================================== */
+
+.card {
+    background: #1e293b;
+
+    padding: 24px;
+
+    border: 1px solid #334155;
+
+    border-radius: 12px;
+
+    margin-bottom: 16px;
+
+    box-shadow:
+        0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.grid .card {
+    margin-bottom: 0;
+}
+
+.card p {
+    color: #94a3b8;
+
+    line-height: 1.6;
+}
+
+.card h2 {
+    color: #60a5fa;
+
+    font-size: 28px;
+
+    margin: 12px 0 0;
+
+    font-variant-numeric: tabular-nums;
+
+    overflow-wrap: anywhere;
+}
+
+.card h3 {
+    margin-top: 0;
+
+    margin-bottom: 16px;
+
+    font-size: 18px;
+
+    font-weight: 600;
+}
+
+.card strong {
+    color: #e2e8f0;
+}
+
+
+/* ========================================
+   文件网盘
+   ======================================== */
+
+#fileList {
+    padding-left: 0;
+
+    list-style: none;
+}
+
+li {
+    padding: 12px;
+
+    border-bottom: 1px solid #334155;
+
+    overflow-wrap: anywhere;
+}
+
+li:hover {
+    background: #273549;
+}
+
+input {
+    max-width: 100%;
+
+    margin-bottom: 12px;
+
+    color: #cbd5e1;
+}
+
+input[type="file"]::file-selector-button {
+    background: #334155;
+
+    border: none;
+
+    color: white;
+
+    padding: 8px 12px;
+
+    margin-right: 12px;
+
+    border-radius: 6px;
+
+    cursor: pointer;
+}
+
+
+/* ========================================
+   充电设备状态
+   ======================================== */
+
+.device-header {
+    display: flex;
+
+    flex-wrap: wrap;
+
+    align-items: center;
+
+    justify-content: space-between;
+
+    gap: 12px;
+}
+
+.device-header h3 {
+    margin: 0;
+}
+
+.state-badge {
+    display: inline-block;
+
+    padding: 6px 14px;
+
+    border-radius: 20px;
+
+    background: #334155;
+
+    color: #cbd5e1;
+
+    font-size: 14px;
+
+    font-weight: 600;
+}
+
+.state-available {
+    background: rgba(148, 163, 184, 0.15);
+
+    color: #cbd5e1;
+}
+
+.state-charging {
+    background: rgba(34, 197, 94, 0.15);
+
+    color: #4ade80;
+}
+
+.state-waiting {
+    background: rgba(234, 179, 8, 0.15);
+
+    color: #facc15;
+}
+
+.state-faulted {
+    background: rgba(239, 68, 68, 0.15);
+
+    color: #f87171;
+}
+
+#chargePower {
+    color: #4ade80;
+}
+
+#chargeEnergy {
+    color: #38bdf8;
+}
+
+#chargeDuration {
+    font-size: 24px;
+}
+
+#chargeResult {
+    min-height: 20px;
+
+    margin-bottom: 0;
+}
+
+
+/* ========================================
+   实时功率曲线
+   ======================================== */
+
+.chart-header {
+    display: flex;
+
+    flex-wrap: wrap;
+
+    justify-content: space-between;
+
+    align-items: center;
+
+    gap: 12px;
+
+    margin-bottom: 20px;
+}
+
+.chart-header h3 {
+    margin: 0;
+}
+
+.chart-label {
+    color: #94a3b8;
+
+    font-size: 13px;
+}
+
+#powerChart {
+    width: 100%;
+
+    height: auto;
+
+    display: block;
+
+    background: #111827;
+
+    border-radius: 8px;
+}
+
+
+/* ========================================
+   页脚
+   ======================================== */
+
+footer {
+    padding: 24px;
+
+    color: #64748b;
+
+    text-align: center;
+
+    font-size: 13px;
+
+    border-top: 1px solid #334155;
+}
+
+
+/* ========================================
+   手机页面适配
+   ======================================== */
+
+@media (max-width: 600px) {
+
+    header {
+        padding: 20px;
+    }
+
+    nav {
+        display: grid;
+
+        grid-template-columns:
+            repeat(2, 1fr);
+
+        padding: 12px 16px;
+    }
+
+    nav button {
+        width: 100%;
+    }
+
+    main {
+        padding: 16px;
+    }
+
+    .grid {
+        grid-template-columns:
+            repeat(2, minmax(0, 1fr));
+
+        gap: 10px;
+    }
+
+    .card {
+        padding: 16px;
+    }
+
+    .card h2 {
+        font-size: 20px;
+    }
+
+    #chargeDuration {
+        font-size: 17px;
+    }
+
+    .button-group button {
+        flex: 1;
+    }
+
+    .chart-label {
+        font-size: 12px;
+    }
+}

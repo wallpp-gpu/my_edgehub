@@ -9,8 +9,14 @@
 #include "HttpParser.h"
 #include "ThreadPool.h"
 #include "CompletionQueue.h"
+#include "charger/ChargeController.h"
+
+#include "ocpp/OcppClient.h"
 
 #include <sys/eventfd.h>
+
+#include <memory>
+#include "charger/IChargeDevice.h"
 
 class HttpServer{
 public:
@@ -54,6 +60,8 @@ private:
     Socket listenSocket_;
     Epoll epoll_;
 
+    ocpp::OcppClient ocppClient_;
+
     int completionEventFd_{-1};
 
     ConnectionManager connections_;
@@ -61,6 +69,8 @@ private:
     ThreadPool threadPool_;
 
     CompletionQueue completionQueue_;
+
+    std::unique_ptr<charger::ChargeController> chargeController_;
 };
 
 #endif

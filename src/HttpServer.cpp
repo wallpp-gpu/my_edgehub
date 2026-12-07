@@ -3,18 +3,150 @@
 #include "Connection.h"
 #include "ConnectionManager.h"
 #include "LegacyApi.h"
+#include "charger/SimDevice.h"
 
+#include <iostream>
+#include <iomanip>
+#include <locale>
 #include <utility>
 #include <errno.h>
 #include <unistd.h>
 #include <sys/socket.h>
 #include <sys/sendfile.h>
 
+#include <fstream>
+#include <sstream>
+
 static constexpr std::size_t MAX_UPLOAD_SIZE = 1024ULL * 1024ULL * 1024ULL;
 
+static HttpResponse serveStaticFile(const std::string& path, const std::string& contentType){
+    HttpResponse response;
+    
+    std::ifstream file(path, std::ios::binary);
+
+    if(!file.is_open()){
+        response.statusCode = 404;
+        response.contentType = "text/plain";
+        response.body = "File Not Found";
+        return response;
+    }
+
+    std::ostringstream buffer;
+    buffer << file.rdbuf();
+
+    if(file.bad() || buffer.bad()){
+        response.statusCode = 500;
+        response.contentType = "text/plain";
+        response.body = "File Read Error";
+        return response;
+    }
+
+    response.statusCode = 200;
+    response.contentType = contentType;
+    response.body = buffer.str();
+
+    return response;
+}
+
+//辅助函数，将DeviceState转换为字符串
+static const char* deviceStateName(
+    charger::DeviceState state)
+{
+    switch (state) {
+        case charger::DeviceState::Idle:
+            return "idle";
+
+        case charger::DeviceState::Running:
+            return "running";
+
+        case charger::DeviceState::Fault:
+            return "fault";
+    }
+
+    return "unknown";
+}
 
 
-//辅助函数判断是否有
+//辅助函数 转为json
+static std::string snapshotToJson(
+    const charger::ChargeSnapshot& snapshot)
+{
+    const auto& data = snapshot.telemetry;
+
+    std::ostringstream json;
+
+    json.imbue(std::locale::classic());
+
+    json << std::fixed << std::setprecision(3);
+
+    json << "{"
+
+         << "\"state\":\""
+         << charger::chargeStateName(snapshot.state)
+         << "\","
+
+         << "\"device_state\":\""
+         << deviceStateName(data.state)
+         << "\","
+
+         << "\"voltage\":"
+         << data.voltage << ","
+
+         << "\"current\":"
+         << data.current << ","
+
+         << "\"temperature\":"
+         << data.temperature << ","
+
+         << "\"power\":"
+         << data.power << ","
+
+         << "\"energy_wh\":"
+         << data.energyWh << ","
+
+         << "\"duration_seconds\":"
+         << data.durationSeconds
+
+         << "}";
+
+    return json.str();
+}
+
+
+//将业务结果转换为http响应
+static HttpResponse chargeResultToResponse(charger::ChargeResult result){
+    HttpResponse response;
+
+    response.contentType = "application/json";
+
+    switch(result) {
+        case charger::ChargeResult::Success:
+
+            response.statusCode = 200;
+            response.body =
+                R"({"result":"ok"})";
+            break;
+
+        case charger::ChargeResult::InvalidState:
+
+            response.statusCode = 409;
+            response.body =
+                R"({"error":"invalid charge state"})";
+            break;
+
+        case charger::ChargeResult::DeviceFailure:
+
+            response.statusCode = 500;
+            response.body =
+                R"({"error":"device failure"})";
+            break;
+    }
+
+    return response;
+}
+
+
+//辅助函数判断是否有上传请求
 bool isUploadRequest(const HttpRequest& request){
     return request.method == "POST" && request.path.rfind("/upload?name=", 0) == 0;
 }
@@ -97,8 +229,10 @@ HttpServer::~HttpServer(){
         ::close(completionEventFd_);
         completionEventFd_ = -1;
     }
+    ocppClient_.stop();
 }
 
+//将HttpResponse转换为HTTP响应字符串
 std::string HttpServer::buildHttpResponse(const HttpResponse& response){
     std::string statusText;
 
@@ -112,6 +246,10 @@ std::string HttpServer::buildHttpResponse(const HttpResponse& response){
 
         case 404:
             statusText = "Not Found";
+            break;
+
+        case 409:
+            statusText = "Conflict";
             break;
 
         case 500:
@@ -334,7 +472,12 @@ std::string HttpServer::buileFileResponseHeader(std::size_t fileSize, bool close
     return result;
 }
 
-HttpServer::HttpServer(std::uint16_t port):port_(port),listenSocket_(), epoll_(64), threadPool_(4){}
+HttpServer::HttpServer(std::uint16_t port):port_(port),listenSocket_(), epoll_(64), threadPool_(4){
+    //unique_ptr表示httpserver拥有chargeDevice_的所有权
+    auto device = std::make_unique<charger::SimDevice>();
+
+    chargeController_ = std::make_unique<charger::ChargeController>(std::move(device));
+}
 
 bool HttpServer::start(){
     if(!listenSocket_.create()){
@@ -357,6 +500,22 @@ bool HttpServer::start(){
         return false;
     }
     threadPool_.start();
+
+    try {
+        ocppClient_.start(
+            "127.0.0.1",
+            "9000",
+            "/CP-001"
+        );
+
+    } catch (const std::exception& e) {
+
+        std::cerr
+            << "[OCPP] Start failed: "
+            << e.what()
+            << std::endl;
+    }
+
     return true;
 }
 
@@ -585,6 +744,24 @@ void HttpServer::handleUploadData(Connection& connection){
 HttpResponse HttpServer::processRequest(
     const HttpRequest& request)
 {
+    //新增静态资源路由
+    if(request.method == "GET"){
+        if(request.path == "/"){
+            return serveStaticFile("web/index.html", "text/html; charset=utf-8");
+        }
+
+        if (request.path == "/style.css") {
+            return serveStaticFile(
+                "web/style.css",
+                "text/css; charset=utf-8"
+            );
+        }
+
+        if(request.path == "/app.js"){
+            return serveStaticFile("web/app.js", "application/javascript; charset=utf-8");
+        }
+    }
+
     HttpResponse response;
     response.contentType =
         "application/json";
@@ -710,6 +887,53 @@ HttpResponse HttpServer::processRequest(
 
         return response;
     }
+    
+    if (request.method == "GET" &&
+        request.path == "/api/charger/status")
+    {
+        response.statusCode = 200;
+
+        response.contentType = "application/json";
+
+        response.body = snapshotToJson(
+            chargeController_->snapshot()
+        );
+
+        return response;
+    }
+
+    if (request.method == "POST" &&
+        request.path == "/api/charger/start")
+    {
+        return chargeResultToResponse(
+            chargeController_->startCharge()
+        );
+    }
+
+    if (request.method == "POST" &&
+        request.path == "/api/charger/stop")
+    {
+        return chargeResultToResponse(
+            chargeController_->stopCharge()
+        );
+    }
+
+    if (request.method == "GET" && request.path == "/api/ocpp/status"){
+        ocpp::Json data = {
+            {"connected", ocppClient_.isConnected()},
+            {"protocol", "ocpp1.6"},
+            {"charge_point_id", "CP-001"}
+        };
+
+        response.statusCode = 200;
+
+        response.contentType = "application/json";
+
+        response.body = data.dump();
+
+        return response;
+    }
+
     response.statusCode = 404;
     response.contentType = "application/json";
     response.body =

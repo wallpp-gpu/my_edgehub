@@ -4,7 +4,6 @@ cmake-build-*/
 *.so
 *.a
 *.exe
-.vscode/
 .idea/
 *.log
 

@@ -1,0 +1,243 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+    <title>EdgeHub 管理平台</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+
+<body>
+
+<header>
+    <h1>EdgeHub</h1>
+    <p>Linux 边缘设备管理平台</p>
+    <span id="connection">连接中...</span>
+</header>
+
+<nav>
+    <button onclick="showPage('overview')">
+        系统总览
+    </button>
+
+    <button onclick="showPage('files')">
+        文件网盘
+    </button>
+
+    <button onclick="showPage('charger')">
+        充电桩管理
+    </button>
+
+    <button onclick="showPage('events')">
+        事件中心
+    </button>
+</nav>
+
+<main>
+
+    <!-- 系统监控页面 -->
+    <section id="overview" class="page">
+
+        <h2>系统监控</h2>
+
+        <div class="grid">
+
+            <div class="card">
+                <p>CPU 使用率</p>
+                <h2 id="cpu">--</h2>
+            </div>
+
+            <div class="card">
+                <p>内存使用量</p>
+                <h2 id="memory">--</h2>
+            </div>
+
+            <div class="card">
+                <p>设备温度</p>
+                <h2 id="temperature">--</h2>
+            </div>
+
+            <div class="card">
+                <p>运行时间</p>
+                <h2 id="uptime">--</h2>
+            </div>
+
+        </div>
+
+    </section>
+
+
+    <!-- 文件网盘页面 -->
+    <section id="files" class="page" hidden>
+
+        <h2>文件网盘</h2>
+
+        <div class="card">
+
+            <h3>上传文件</h3>
+
+            <input type="file" id="fileInput">
+
+            <button id="uploadButton"
+                    onclick="uploadFile()">
+                上传文件
+            </button>
+
+            <p id="uploadResult"></p>
+
+        </div>
+
+        <div class="card">
+
+            <h3>文件列表</h3>
+
+            <button onclick="loadFiles()">
+                刷新
+            </button>
+
+            <ul id="fileList"></ul>
+
+        </div>
+
+    </section>
+
+
+    <!-- 充电桩管理页面 -->
+    <section id="charger" class="page" hidden>
+
+        <h2>智能充电桩</h2>
+
+        <div class="card">
+
+            <div class="device-header">
+
+                <h3>设备 CP-001</h3>
+
+                <span id="chargeState"
+                      class="state-badge">
+                    --
+                </span>
+
+            </div>
+
+            <p>设备模式：软件模拟</p>
+
+            <p>
+                底层设备状态：
+                <strong id="deviceState">--</strong>
+            </p>
+
+            <p>
+                OCPP：
+                <strong id="ocppStatus">连接中...</strong>
+            </p>
+            
+            <p>Modbus：尚未接入</p>
+
+            <div class="button-group">
+
+                <button id="startChargeButton"
+                        class="start-button"
+                        onclick="controlCharger('start')"
+                        disabled>
+                    启动充电
+                </button>
+
+                <button id="stopChargeButton"
+                        class="stop-button"
+                        onclick="controlCharger('stop')"
+                        disabled>
+                    停止充电
+                </button>
+
+            </div>
+
+            <p id="chargeResult"></p>
+
+        </div>
+
+
+        <!-- 充电计量数据 -->
+        <div class="grid">
+
+            <div class="card">
+                <p>充电电压</p>
+                <h2 id="chargeVoltage">--</h2>
+            </div>
+
+            <div class="card">
+                <p>充电电流</p>
+                <h2 id="chargeCurrent">--</h2>
+            </div>
+
+            <div class="card">
+                <p>设备温度</p>
+                <h2 id="chargeTemperature">--</h2>
+            </div>
+
+            <div class="card">
+                <p>实时功率</p>
+                <h2 id="chargePower">--</h2>
+            </div>
+
+            <div class="card">
+                <p>本次充电电量</p>
+                <h2 id="chargeEnergy">--</h2>
+            </div>
+
+            <div class="card">
+                <p>充电时长</p>
+                <h2 id="chargeDuration">--</h2>
+            </div>
+
+        </div>
+
+
+        <!-- 实时功率曲线 -->
+        <div class="card">
+
+            <div class="chart-header">
+
+                <h3>实时充电功率</h3>
+
+                <span class="chart-label">
+                    最近 60 个采样点
+                </span>
+
+            </div>
+
+            <canvas id="powerChart"
+                    width="1000"
+                    height="320">
+            </canvas>
+
+        </div>
+
+    </section>
+
+
+    <!-- 事件中心页面 -->
+    <section id="events" class="page" hidden>
+
+        <h2>事件中心</h2>
+
+        <div class="card">
+            <p>
+                历史事件查询接口将在后续接入。
+            </p>
+        </div>
+
+    </section>
+
+</main>
+
+<footer>
+    EdgeHub · Embedded Linux Management Platform
+</footer>
+
+<script src="/app.js"></script>
+
+</body>
+</html>
