@@ -30,7 +30,11 @@ bool SimDevice::start()
         return false;
     }
 
+    double totalEnergy = telemetry_.totalEnergyWh;
+
     telemetry_ = Telemetry{};
+
+    telemetry_.totalEnergyWh = totalEnergy;
 
     telemetry_.state = DeviceState::Running;
 
@@ -76,7 +80,11 @@ void SimDevice::integrateEnergy(Clock::time_point now){
         return;
     }
 
-    telemetry_.energyWh += telemetry_.power * dt / 3600.0;
+    double energy = telemetry_.power * dt / 3600.0;
+
+    telemetry_.energyWh += energy;
+
+    telemetry_.totalEnergyWh += energy;
 
     telemetry_.durationSeconds += dt;
 

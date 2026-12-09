@@ -477,3 +477,48 @@ footer {
         font-size: 12px;
     }
 }
+
+/* 充电卡号输入区域 */
+
+.card-input {
+    margin-top: 20px;
+    margin-bottom: 20px;
+}
+
+.card-input label {
+    font-weight: 500;
+}
+
+#chargeIdTag {
+    padding: 10px 12px;
+    border: 1px solid #475569;
+    border-radius: 6px;
+    background: #0f172a;
+    color: #f1f5f9;
+    font-size: 14px;
+    outline: none;
+}
+
+#chargeIdTag:focus {
+    border-color: #3b82f6;
+}
+
+.card-input p {
+    font-size: 12px;
+    color: #94a3b8;
+}
+
+/* 交易信息 */
+
+#transactionState {
+    color: #60a5fa;
+}
+
+#transactionId {
+    color: #60a5fa;
+}
+
+#transactionError {
+    color: #f87171;
+    font-size: 14px;
+}

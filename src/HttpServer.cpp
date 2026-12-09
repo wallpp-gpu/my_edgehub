@@ -229,7 +229,9 @@ HttpServer::~HttpServer(){
         ::close(completionEventFd_);
         completionEventFd_ = -1;
     }
-    ocppClient_.stop();
+    if (ocppService_) {
+    ocppService_->stop();
+}
 }
 
 //将HttpResponse转换为HTTP响应字符串
@@ -477,6 +479,11 @@ HttpServer::HttpServer(std::uint16_t port):port_(port),listenSocket_(), epoll_(6
     auto device = std::make_unique<charger::SimDevice>();
 
     chargeController_ = std::make_unique<charger::ChargeController>(std::move(device));
+
+    ocppService_ =
+    std::make_unique<ocpp::OcppService>(
+        *chargeController_
+    );
 }
 
 bool HttpServer::start(){
@@ -502,7 +509,7 @@ bool HttpServer::start(){
     threadPool_.start();
 
     try {
-        ocppClient_.start(
+        ocppService_->start(
             "127.0.0.1",
             "9000",
             "/CP-001"
@@ -902,26 +909,77 @@ HttpResponse HttpServer::processRequest(
         return response;
     }
 
+    const std::string startPrefix =
+        "/api/charger/start?idTag=";
+
     if (request.method == "POST" &&
-        request.path == "/api/charger/start")
+        request.path.rfind(startPrefix, 0) == 0)
     {
-        return chargeResultToResponse(
-            chargeController_->startCharge()
-        );
+        std::string idTag =
+            request.path.substr(startPrefix.size());
+
+        bool valid =
+            !idTag.empty() &&
+            idTag.size() <= 20 &&
+            idTag.find_first_not_of(
+                "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+                "abcdefghijklmnopqrstuvwxyz"
+                "0123456789_-"
+            ) == std::string::npos;
+
+        bool accepted =
+            valid && ocppService_->requestStart(idTag);
+
+        response.statusCode = !valid
+            ? 400
+            : accepted ? 202 : 409;
+
+        response.contentType = "application/json";
+
+        response.body = ocpp::Json({
+            {"accepted", accepted}
+        }).dump();
+
+        return response;
     }
 
     if (request.method == "POST" &&
         request.path == "/api/charger/stop")
     {
-        return chargeResultToResponse(
-            chargeController_->stopCharge()
-        );
+        bool accepted =
+            ocppService_->requestStop();
+
+        response.statusCode =
+            accepted ? 202 : 409;
+
+        response.contentType =
+            "application/json";
+
+        response.body = ocpp::Json({
+            {"accepted", accepted}
+        }).dump();
+
+        return response;
     }
 
-    if (request.method == "GET" && request.path == "/api/ocpp/status"){
+    if (request.method == "GET" &&
+        request.path == "/api/ocpp/status")
+    {
         ocpp::Json data = {
-            {"connected", ocppClient_.isConnected()},
+
+            {"connected",
+                ocppService_->isConnected()},
+
+            {"registration",
+                ocpp::registrationStateName(
+                    ocppService_->registrationState()
+                )},
+
+            {"heartbeat_interval",
+                ocppService_->heartbeatInterval()},
+
             {"protocol", "ocpp1.6"},
+
             {"charge_point_id", "CP-001"}
         };
 
@@ -933,6 +991,19 @@ HttpResponse HttpServer::processRequest(
 
         return response;
     }
+
+    if (request.method == "GET" &&
+    request.path == "/api/charger/transaction")
+{
+    response.statusCode = 200;
+
+    response.contentType = "application/json";
+
+    response.body =
+        ocppService_->transactionStatus().dump();
+
+    return response;
+}
 
     response.statusCode = 404;
     response.contentType = "application/json";

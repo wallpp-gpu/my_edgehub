@@ -62,7 +62,7 @@ std::string OcppClient::generateMessageId(){
     return "msg-" + std::to_string(id);
 }
 
-//发送Call
+//发送Call,保存pending等待处理，当服务器发送处理结果时，处理pendings
 bool OcppClient::sendCall(const std::string& action, const Json& payload, ResponseHandler handler){
     if(action.empty() || !payload.is_object()){
         return false;

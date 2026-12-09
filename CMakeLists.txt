@@ -132,10 +132,10 @@ target_link_libraries(
 find_package(nlohmann_json REQUIRED)
 
 add_library(edgehub_ocpp STATIC
-
     src/ocpp/OcppMessage.cpp
-
     src/ocpp/OcppClient.cpp
+    src/ocpp/OcppService.cpp
+    src/ocpp/TransactionManager.cpp
 )
 
 target_include_directories(

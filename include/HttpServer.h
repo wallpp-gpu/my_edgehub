@@ -11,7 +11,7 @@
 #include "CompletionQueue.h"
 #include "charger/ChargeController.h"
 
-#include "ocpp/OcppClient.h"
+#include "ocpp/OcppService.h"
 
 #include <sys/eventfd.h>
 
@@ -60,7 +60,8 @@ private:
     Socket listenSocket_;
     Epoll epoll_;
 
-    ocpp::OcppClient ocppClient_;
+    std::unique_ptr<ocpp::OcppService>
+    ocppService_;
 
     int completionEventFd_{-1};
 

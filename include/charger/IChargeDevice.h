@@ -17,6 +17,8 @@ struct Telemetry {
 
     double energyWh{0.0};    //本次充电累计电量
 
+    double totalEnergyWh{0.0}; //累计电表充电量
+
     double durationSeconds{0.0};   //本次充电时长
 
     DeviceState state{DeviceState::Idle};

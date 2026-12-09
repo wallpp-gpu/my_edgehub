@@ -4,6 +4,14 @@ import websockets
 
 from datetime import datetime, timezone
 
+next_transaction_id = 1001
+
+transactions = {}
+
+allowed_cards = {
+    "CARD001",
+    "CARD002"
+}
 
 def current_time():
 
@@ -13,6 +21,8 @@ def current_time():
 
 
 async def handler(websocket, path=None):
+    
+    global next_transaction_id
 
     print("[CSMS] Charger connected", flush=True)
 
@@ -60,7 +70,7 @@ async def handler(websocket, path=None):
                     {
                         "status": "Accepted",
                         "currentTime": current_time(),
-                        "interval": 60
+                        "interval": 10
                     }
                 ]
 
@@ -75,6 +85,14 @@ async def handler(websocket, path=None):
                 ]
 
             elif action == "StatusNotification":
+                
+                print(
+                    "[CSMS] Connector:",
+                    payload.get("connectorId"),
+                    "Status:",
+                    payload.get("status"),
+                    flush=True
+                )
 
                 response = [
                     3,
@@ -88,6 +106,98 @@ async def handler(websocket, path=None):
                 print("[CSMS] Ignoring request")
 
                 continue
+            
+            elif action == "Authorize":
+
+                id_tag = payload.get("idTag")
+
+                status = (
+                    "Accepted"
+                    if id_tag in allowed_cards
+                    else "Invalid"
+                )
+
+                response = [
+                    3,
+                    unique_id,
+                    {
+                        "idTagInfo": {
+                            "status": status
+                        }
+                    }
+                ]
+
+            elif action == "StartTransaction":
+
+                transaction_id = next_transaction_id
+
+                next_transaction_id += 1
+
+                status = (
+                    "Accepted"
+                    if payload.get("idTag") in allowed_cards
+                    else "Invalid"
+                )
+
+                transactions[transaction_id] = {
+                    "idTag": payload.get("idTag"),
+                    "meterStart": payload["meterStart"],
+                    "startTime": payload["timestamp"]
+                }
+
+                response = [
+                    3,
+                    unique_id,
+                    {
+                        "transactionId": transaction_id,
+                        "idTagInfo": {
+                            "status": status
+                        }
+                    }
+                ]
+
+                print(
+                    "[CSMS] Transaction started:",
+                    transaction_id,
+                    flush=True
+                )
+
+            elif action == "StopTransaction":
+
+                transaction_id = payload["transactionId"]
+
+                transaction = transactions.pop(
+                    transaction_id,
+                    None
+                )
+
+                if transaction is not None:
+
+                    energy = (
+                        payload["meterStop"]
+                        - transaction["meterStart"]
+                    )
+
+                    print(
+                        "[CSMS] Transaction completed:",
+                        transaction_id,
+                        "Energy:",
+                        energy,
+                        "Wh",
+                        flush=True
+                    )
+
+                    response = [3, unique_id, {}]
+
+                else:
+
+                    response = [
+                        4,
+                        unique_id,
+                        "GenericError",
+                        "Unknown transaction",
+                        {}
+                    ]
 
             else:
 

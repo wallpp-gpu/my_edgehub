@@ -288,25 +288,31 @@ async function uploadFile() {
 function updateChargeButtons() {
 
     const startButton =
-        document.getElementById(
-            "startChargeButton"
-        );
+        document.getElementById("startChargeButton");
 
     const stopButton =
-        document.getElementById(
-            "stopChargeButton"
-        );
+        document.getElementById("stopChargeButton");
+
+    const canStart = [
+        "Idle",
+        "Completed",
+        "Failed"
+    ].includes(currentTransactionState);
+
+    const canStop = [
+        "Authorizing",
+        "Starting",
+        "Active"
+    ].includes(currentTransactionState);
 
     startButton.disabled =
         chargerControlPending ||
+        !canStart ||
         currentChargeState !== "Available";
 
     stopButton.disabled =
         chargerControlPending ||
-        (
-            currentChargeState !== "Charging" &&
-            currentChargeState !== "Faulted"
-        );
+        !canStop;
 }
 
 
@@ -467,59 +473,120 @@ async function controlCharger(action) {
         return;
     }
 
-    if (action !== "start" && action !== "stop") {
-        return;
-    }
-
     const result =
         document.getElementById("chargeResult");
+
+    let url = "/api/charger/" + action;
+
+    if (action === "start") {
+
+        const idTag =
+            document.getElementById("chargeIdTag")
+                .value.trim();
+
+        if (!/^[a-zA-Z0-9_-]{1,20}$/.test(idTag)) {
+
+            result.textContent = "卡号格式错误";
+
+            return;
+        }
+
+        url += "?idTag=" +
+            encodeURIComponent(idTag);
+    }
 
     chargerControlPending = true;
 
     updateChargeButtons();
 
-    result.textContent = "正在执行操作...";
-
-    result.style.color = "#94a3b8";
-
     try {
 
-        await requestJson(
-
-            "/api/charger/" + action,
-
-            {
-                method: "POST"
-            }
-        );
+        await requestJson(url, {
+            method: "POST"
+        });
 
         result.textContent =
-            action === "start"
-                ? "启动充电成功"
-                : "停止充电成功";
-
-        result.style.color = "#4ade80";
+            "请求已提交，等待交易处理";
 
     } catch (error) {
 
         result.textContent =
             "操作失败：" + error.message;
 
-        result.style.color = "#f87171";
-
-        console.error(error);
-
     } finally {
-
-        // 重新查询前先使旧状态失效
-        currentChargeState = null;
-
-        await loadCharger();
 
         chargerControlPending = false;
 
-        updateChargeButtons();
+        await loadTransaction();
+
+        await loadCharger();
     }
+}
+
+
+// ========================================
+// 交易状态查询查询
+// ========================================
+
+let currentTransactionState = null;
+
+async function loadTransaction() {
+
+    const names = {
+        Idle: "等待交易",
+        Authorizing: "正在授权",
+        Starting: "正在创建交易",
+        Active: "交易进行中",
+        Stopping: "正在结束交易",
+        Completed: "交易完成",
+        Failed: "交易异常"
+    };
+
+    try {
+
+        const data = await requestJson(
+            "/api/charger/transaction"
+        );
+
+        currentTransactionState = data.state;
+
+        document.getElementById("transactionState")
+            .textContent =
+                names[data.state] || data.state;
+
+        document.getElementById("transactionId")
+            .textContent =
+                data.transaction_id >= 0
+                    ? data.transaction_id
+                    : "--";
+
+        document.getElementById("transactionCard")
+            .textContent =
+                data.id_tag || "--";
+
+        document.getElementById("transactionStart")
+            .textContent =
+                data.start_time || "--";
+
+        document.getElementById("transactionStop")
+            .textContent =
+                data.stop_time || "--";
+
+        document.getElementById("transactionError")
+            .textContent =
+                data.error || "";
+
+    } catch (error) {
+
+        currentTransactionState = null;
+
+        document.getElementById("transactionState")
+            .textContent = "查询失败";
+
+        console.error(error);
+    }
+
+    updateChargeButtons();
 }
 
 
@@ -536,7 +603,8 @@ async function pollCharger() {
 
         await Promise.all([
             loadCharger(),
-            loadOcppStatus()
+            loadOcppStatus(),
+            loadTransaction()
         ]);
     }
 
@@ -545,8 +613,27 @@ async function pollCharger() {
 
 async function loadOcppStatus() {
 
-    const element =
+    const connection =
         document.getElementById("ocppStatus");
+
+    const registration =
+        document.getElementById("ocppRegistration");
+
+    const interval =
+        document.getElementById("heartbeatInterval");
+
+    const registrationNames = {
+
+        Unregistered: "尚未注册",
+
+        Registering: "正在注册",
+
+        Accepted: "注册成功",
+
+        Pending: "等待审核",
+
+        Rejected: "注册被拒绝"
+    };
 
     try {
 
@@ -554,21 +641,44 @@ async function loadOcppStatus() {
             "/api/ocpp/status"
         );
 
-        element.textContent =
+        connection.textContent =
             data.connected
                 ? "WebSocket 已连接"
                 : "未连接";
 
-        element.style.color =
+        connection.style.color =
             data.connected
                 ? "#4ade80"
                 : "#f87171";
 
+        registration.textContent =
+            registrationNames[data.registration]
+            || data.registration
+            || "--";
+
+        registration.style.color =
+            data.registration === "Accepted"
+                ? "#4ade80"
+                : "#fbbf24";
+
+        interval.textContent =
+            data.registration !== "Accepted"
+                ? "--"
+                : data.heartbeat_interval === 0
+                    ? "已禁用"
+                    : `${data.heartbeat_interval} 秒`;
+
     } catch (error) {
 
-        element.textContent = "查询失败";
+        connection.textContent = "查询失败";
 
-        element.style.color = "#f87171";
+        connection.style.color = "#f87171";
+
+        registration.textContent = "--";
+
+        interval.textContent = "--";
+
+        console.error(error);
     }
 }
 

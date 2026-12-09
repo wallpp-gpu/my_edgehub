@@ -1,23 +1,31 @@
-
 <!DOCTYPE html>
 <html lang="zh-CN">
+
 <head>
     <meta charset="UTF-8">
+
     <meta name="viewport"
           content="width=device-width, initial-scale=1.0">
+
     <title>EdgeHub 管理平台</title>
+
     <link rel="stylesheet" href="/style.css">
 </head>
 
 <body>
 
 <header>
+
     <h1>EdgeHub</h1>
+
     <p>Linux 边缘设备管理平台</p>
+
     <span id="connection">连接中...</span>
+
 </header>
 
 <nav>
+
     <button onclick="showPage('overview')">
         系统总览
     </button>
@@ -33,11 +41,15 @@
     <button onclick="showPage('events')">
         事件中心
     </button>
+
 </nav>
 
 <main>
 
-    <!-- 系统监控页面 -->
+    <!-- ==========================
+         系统监控页面
+         ========================== -->
+
     <section id="overview" class="page">
 
         <h2>系统监控</h2>
@@ -69,7 +81,10 @@
     </section>
 
 
-    <!-- 文件网盘页面 -->
+    <!-- ==========================
+         文件网盘页面
+         ========================== -->
+
     <section id="files" class="page" hidden>
 
         <h2>文件网盘</h2>
@@ -78,7 +93,8 @@
 
             <h3>上传文件</h3>
 
-            <input type="file" id="fileInput">
+            <input type="file"
+                   id="fileInput">
 
             <button id="uploadButton"
                     onclick="uploadFile()">
@@ -104,10 +120,16 @@
     </section>
 
 
-    <!-- 充电桩管理页面 -->
+    <!-- ==========================
+         充电桩管理页面
+         ========================== -->
+
     <section id="charger" class="page" hidden>
 
         <h2>智能充电桩</h2>
+
+
+        <!-- 设备控制与通信状态 -->
 
         <div class="card">
 
@@ -131,10 +153,51 @@
 
             <p>
                 OCPP：
-                <strong id="ocppStatus">连接中...</strong>
+                <strong id="ocppStatus">
+                    连接中...
+                </strong>
             </p>
-            
+
+            <p>
+                OCPP 注册状态：
+                <strong id="ocppRegistration">
+                    --
+                </strong>
+            </p>
+
+            <p>
+                心跳周期：
+                <strong id="heartbeatInterval">
+                    --
+                </strong>
+            </p>
+
             <p>Modbus：尚未接入</p>
+
+
+            <!-- 第8讲新增：充电卡号 -->
+
+            <div class="card-input">
+
+                <label for="chargeIdTag">
+                    充电卡号：
+                </label>
+
+                <input type="text"
+                       id="chargeIdTag"
+                       value="CARD001"
+                       maxlength="20"
+                       placeholder="请输入充电卡号"
+                       autocomplete="off">
+
+                <p>
+                    测试卡号：CARD001 / CARD002
+                </p>
+
+            </div>
+
+
+            <!-- 启停按钮 -->
 
             <div class="button-group">
 
@@ -142,14 +205,18 @@
                         class="start-button"
                         onclick="controlCharger('start')"
                         disabled>
+
                     启动充电
+
                 </button>
 
                 <button id="stopChargeButton"
                         class="stop-button"
                         onclick="controlCharger('stop')"
                         disabled>
+
                     停止充电
+
                 </button>
 
             </div>
@@ -159,7 +226,54 @@
         </div>
 
 
-        <!-- 充电计量数据 -->
+        <!-- 第8讲新增：当前交易信息 -->
+
+        <div class="card">
+
+            <h3>当前充电交易</h3>
+
+            <p>
+                交易状态：
+                <strong id="transactionState">
+                    --
+                </strong>
+            </p>
+
+            <p>
+                交易编号：
+                <strong id="transactionId">
+                    --
+                </strong>
+            </p>
+
+            <p>
+                用户卡号：
+                <strong id="transactionCard">
+                    --
+                </strong>
+            </p>
+
+            <p>
+                开始时间：
+                <strong id="transactionStart">
+                    --
+                </strong>
+            </p>
+
+            <p>
+                结束时间：
+                <strong id="transactionStop">
+                    --
+                </strong>
+            </p>
+
+            <p id="transactionError"></p>
+
+        </div>
+
+
+        <!-- 充电实时计量数据 -->
+
         <div class="grid">
 
             <div class="card">
@@ -196,6 +310,7 @@
 
 
         <!-- 实时功率曲线 -->
+
         <div class="card">
 
             <div class="chart-header">
@@ -218,15 +333,20 @@
     </section>
 
 
-    <!-- 事件中心页面 -->
+    <!-- ==========================
+         事件中心页面
+         ========================== -->
+
     <section id="events" class="page" hidden>
 
         <h2>事件中心</h2>
 
         <div class="card">
+
             <p>
                 历史事件查询接口将在后续接入。
             </p>
+
         </div>
 
     </section>
@@ -234,10 +354,13 @@
 </main>
 
 <footer>
+
     EdgeHub · Embedded Linux Management Platform
+
 </footer>
 
 <script src="/app.js"></script>
 
 </body>
+
 </html>
