@@ -10,6 +10,7 @@
 #include "ThreadPool.h"
 #include "CompletionQueue.h"
 #include "charger/ChargeController.h"
+#include "ocpp/TransactionStore.h"
 
 #include "ocpp/OcppService.h"
 
@@ -60,9 +61,6 @@ private:
     Socket listenSocket_;
     Epoll epoll_;
 
-    std::unique_ptr<ocpp::OcppService>
-    ocppService_;
-
     int completionEventFd_{-1};
 
     ConnectionManager connections_;
@@ -71,7 +69,11 @@ private:
 
     CompletionQueue completionQueue_;
 
+    std::unique_ptr<ocpp::TransactionStore> transactionStore_;
+
     std::unique_ptr<charger::ChargeController> chargeController_;
+    
+    std::unique_ptr<ocpp::OcppService> ocppService_;
 };
 
 #endif

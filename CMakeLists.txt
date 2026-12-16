@@ -136,6 +136,7 @@ add_library(edgehub_ocpp STATIC
     src/ocpp/OcppClient.cpp
     src/ocpp/OcppService.cpp
     src/ocpp/TransactionManager.cpp
+    src/ocpp/TransactionStore.cpp
 )
 
 target_include_directories(
@@ -150,6 +151,7 @@ target_link_libraries(
     edgehub_websocket
     nlohmann_json::nlohmann_json
     Threads::Threads
+    ${EDGEHUB_SQLITE_TARGET}
 )
 
 # OCPP independent demo

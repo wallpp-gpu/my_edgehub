@@ -3,6 +3,7 @@
 #include "ocpp/OcppClient.h"
 #include "charger/ChargeController.h"
 #include "ocpp/TransactionManager.h"
+#include "ocpp/TransactionStore.h"
 
 #include <mutex>
 
@@ -28,7 +29,7 @@ const char* registrationStateName(RegistrationState state) noexcept;
 
 class OcppService final{
 public:
-    explicit OcppService(charger::ChargeController& controller);
+    explicit OcppService(charger::ChargeController& controller, TransactionStore& store);
 
     ~OcppService();
 
@@ -143,6 +144,15 @@ private:
     Clock::time_point nextTransactionAttempt_{};
 
     Clock::time_point nextMeterReport_{};
+
+    //用于保存数据
+    TransactionStore& store_;
+
+    std::int64_t localId_{0};
+
+    std::atomic<bool> storageHealthy_{true};
+
+    Clock::time_point nextMeterSave_{};
 };
 
 }

@@ -27,8 +27,13 @@ const char* registrationStateName(RegistrationState state) noexcept{
     return "Unknown";
 }
 
-OcppService::OcppService(charger::ChargeController& controller) : controller_(controller), timer_(ioc_){
-
+OcppService::OcppService(charger::ChargeController& controller, TransactionStore& store) : controller_(controller), timer_(ioc_), store_(store){
+    if(store_.hasUnresolved()){
+        transactionBusy_.store(true);
+        transactionUncertain_ = true;
+        transactionManager_.fail("Unresolved transaction in database");
+        publishTransaction();
+    }
 }
 
 OcppService::~OcppService(){
@@ -76,6 +81,14 @@ void OcppService::stop(){
 
     stopLocalDevice();
 
+    try{
+        if(storageHealthy_.load()){
+            store_.saveEnergy(controller_.snapshot().telemetry.totalEnergyWh);
+        }
+    }catch(const std::exception& e){
+        std::cerr << "[DB] " << e.what() << std::endl;
+    }
+
     //等待协议层、传输层线程退出
     client_.stop();
 
@@ -117,6 +130,32 @@ void OcppService::scheduleTick(){
 void OcppService::tick()
 {
     auto now = Clock::now();
+
+    if (storageHealthy_.load() &&
+        now >= nextMeterSave_)
+    {
+        try {
+            store_.saveEnergy(
+                controller_.snapshot().telemetry.totalEnergyWh
+            );
+        } catch (const std::exception& e) {
+
+            std::cerr << "[DB] " << e.what() << std::endl;
+
+            storageHealthy_.store(false);
+            transactionBusy_.store(true);
+            transactionUncertain_ = true;
+
+            controller_.stopCharge();
+
+            transactionManager_.fail("Meter save failed");
+
+            publishTransaction();
+        }
+
+        nextMeterSave_ = now + std::chrono::seconds(5);
+    }
+
     auto txState = transactionManager_.current().state;
 
     // 1. 检查 WebSocket 连接
@@ -131,8 +170,9 @@ void OcppService::tick()
         lastReportedState_.reset();
 
         if(txState == TransactionState::Starting && !startSubmitted_ && !requestPending_){
-            transactionManager_.fail("Disconnected before transaction report");
-
+            if(stopLocalDevice()){
+                transactionManager_.fail("Disconnected before transaction report");
+            }
             transactionBusy_.store(false);
 
             publishTransaction();
@@ -158,7 +198,8 @@ void OcppService::tick()
         return;
     }
 
-    if(!transactionUncertain_ && now >= nextTransactionAttempt_){
+    //交易调度,数据库异常，停止交易
+    if(storageHealthy_.load() && !transactionUncertain_ && now >= nextTransactionAttempt_){
         switch(txState){
             case TransactionState::Authorizing:
                 sendAuthorize();
@@ -208,6 +249,11 @@ void OcppService::tick()
         );
 
         return;
+    }
+
+    //8. meter
+    if(!requestPending_ && txState == TransactionState::Active && !transactionUncertain_ && now >= nextMeterReport_){
+        sendMeterValues();
     }
 }
 
@@ -381,27 +427,45 @@ void OcppService::sendBootNotification()
 }
 
 //实现心跳
-void OcppService::sendHeartbeat(){
+void OcppService::sendHeartbeat()
+{
     requestPending_ = true;
 
-    bool accepted = client_.sendCall("Heartbeat", Json::object(), [this](CallStatus status, const Json& response){
-        requestPending_ = false;
+    bool accepted = client_.sendCall(
+        "Heartbeat",
+        Json::object(),
+        [this](CallStatus status, const Json& response)
+        {
+            boost::asio::post(ioc_, [this, status, response](){
 
-        if(status == CallStatus::Success && response.contains("currentTime") && response["currentTime"].is_string()){
-            std::cout << "[OCPP] Heartbeat OK: " << response["currentTime"] << std::endl;
-        }else{
-            std::cerr << "[OCPP] Heartbeat failed\n";
+                requestPending_ = false;
+
+                if(status == CallStatus::Success &&
+                   response.contains("currentTime") &&
+                   response["currentTime"].is_string())
+                {
+                    std::cout << "[OCPP] Heartbeat OK: "
+                              << response["currentTime"]
+                              << std::endl;
+                }else{
+                    std::cerr << "[OCPP] Heartbeat failed\n";
+                }
+
+                int interval = heartbeatInterval_.load();
+
+                nextHeartbeat_ =
+                    interval == 0
+                    ? Clock::time_point::max()
+                    : Clock::now() +
+                      std::chrono::seconds(interval);
+            });
         }
-
-        int interval = heartbeatInterval_.load();
-
-        nextHeartbeat_ = interval == 0 ? Clock::time_point::max() : Clock::now() + std::chrono::seconds(interval);
-    });
+    );
 
     if(!accepted){
         requestPending_ = false;
-
-        nextHeartbeat_ = Clock::now() + std::chrono::seconds(1);
+        nextHeartbeat_ =
+            Clock::now() + std::chrono::seconds(1);
     }
 }
 
@@ -487,6 +551,23 @@ void OcppService::sendStatusNotification(int connectorId, charger::ChargeState s
 
 //实现交易状态发布
 void OcppService::publishTransaction(){
+    if(storageHealthy_.load() && (localId_ != 0 || transactionManager_.current().state == TransactionState::Authorizing)){
+        try{
+            store_.saveEnergy(controller_.snapshot().telemetry.totalEnergyWh);
+            localId_ = store_.save(localId_, transactionManager_.current(), transactionUncertain_);
+        }catch(const std::exception& e){
+            std::cerr << "[DB]" << e.what() << std::endl;
+
+            storageHealthy_.store(false);
+            transactionBusy_.store(true);
+            transactionUncertain_ = true;
+
+            controller_.stopCharge();
+
+            transactionManager_.fail("Database error");
+        }
+    }
+
     const auto& tx = transactionManager_.current();
 
     Json data = {
@@ -494,6 +575,9 @@ void OcppService::publishTransaction(){
             transactionStateName(tx.state)},
 
         {"transaction_id", tx.transactionId},
+
+        {"local_id", localId_},
+        {"storage_healthy", storageHealthy_.load()},
 
         {"id_tag", tx.idTag},
 
@@ -521,6 +605,10 @@ Json OcppService::transactionStatus() const {
 
 //交易启动
 bool OcppService::requestStart(std::string idTag){
+    if(!storageHealthy_.load()){
+        return false;
+    }
+
     if(idTag.empty() || idTag.size() > 20){
         return false;
     }
@@ -546,6 +634,8 @@ bool OcppService::requestStart(std::string idTag){
         //这里不直接发送 Authorize，而是由下一次 tick() 统一调度。
         stopRequested_ = false;
         startSubmitted_ = false;
+        transactionUncertain_ = false;
+        localId_ = 0;
         nextTransactionAttempt_ = Clock::now();
         publishTransaction();
     });
@@ -622,6 +712,7 @@ void OcppService::sendAuthorize(){
                 auto meter = static_cast<std::int64_t>(controller_.snapshot().telemetry.totalEnergyWh);
                 auto result = controller_.startCharge();
                 if(result != charger::ChargeResult::Success){
+                    transactionManager_.fail("Device start failed");
                     transactionBusy_.store(false);
                     publishTransaction();
                     return;
@@ -659,6 +750,9 @@ void OcppService::sendStartTransaction(){
         "StartTransaction", payload, [this](CallStatus status, const Json& response){
             boost::asio::post(ioc_, [this, status, response](){
                 requestPending_ = false;
+                if(!storageHealthy_.load()){
+                    return;
+                }
                 if(transactionManager_.current().state != TransactionState::Starting){
                     return;
                 }
@@ -687,6 +781,7 @@ void OcppService::sendStartTransaction(){
                 }
 
                 transactionManager_.activate(transactionId);
+                nextMeterReport_ = Clock::now() + std::chrono::seconds(5);
                 if(!authorized || stopRequested_){
                     if(!stopLocalDevice()){
                         return;
@@ -733,6 +828,9 @@ void OcppService::sendStopTransaction(){
                 [this, status]()
                 {
                     requestPending_ = false;
+                    if(!storageHealthy_.load()){
+                        return;
+                    }
 
                     if (status == CallStatus::Success) {
 
@@ -807,6 +905,56 @@ void OcppService::sendMeterValues(){
     auto snapshot = controller_.snapshot();
     const auto& t = snapshot.telemetry;
     
+    Json values = Json::array({
+        {
+            {"value", std::to_string(t.voltage)},
+            {"measurand", "Voltage"},
+            {"unit","V"}
+        },
+        {
+            {"value", std::to_string(t.current)},
+            {"measurand", "Current.Import"},
+            {"unit", "A"}
+        },
+        {
+            {"value", std::to_string(t.power)},
+            {"measurand", "Power.Active.Import"},
+            {"unit", "W"}
+        },
+        {
+            {"value", std::to_string(t.totalEnergyWh)},
+            {"measurand", "Energy.Active.Import.Register"},
+            {"unit", "Wh"}
+        }
+    });
+    Json payload = {
+        {"connectorId", 1},
+        {"transactionId", tx.transactionId},
+        {"meterValue", Json::array({
+            {
+                {"timestamp", utcNow()},
+                {"sampledValue", values}
+            }
+        })}
+    };
+
+    requestPending_ = true;
+
+    bool accepted = client_.sendCall(
+        "MeterValues", payload,
+        [this](CallStatus status, const Json&){
+            //将响应处理交回业务线程
+            boost::asio::post(ioc_, [this, status](){
+                requestPending_ = false;
+                std::cout << "[OCPP] MeterValues " << (status == CallStatus::Success ? "OK" : "Failed") << std::endl;
+            });
+        }
+    );
+    if(!accepted){
+        requestPending_ = false;
+    }
+
+    nextMeterReport_ =Clock::now() + std::chrono::seconds(5);
 }
 
 }

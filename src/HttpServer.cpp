@@ -476,13 +476,17 @@ std::string HttpServer::buileFileResponseHeader(std::size_t fileSize, bool close
 
 HttpServer::HttpServer(std::uint16_t port):port_(port),listenSocket_(), epoll_(64), threadPool_(4){
     //unique_ptr表示httpserver拥有chargeDevice_的所有权
-    auto device = std::make_unique<charger::SimDevice>();
+
+    transactionStore_ = std::make_unique<ocpp::TransactionStore>("data/charging.db");
+
+    auto device = std::make_unique<charger::SimDevice>(transactionStore_->loadEnergy());
 
     chargeController_ = std::make_unique<charger::ChargeController>(std::move(device));
 
     ocppService_ =
     std::make_unique<ocpp::OcppService>(
-        *chargeController_
+        *chargeController_,
+        *transactionStore_
     );
 }
 
@@ -993,17 +997,29 @@ HttpResponse HttpServer::processRequest(
     }
 
     if (request.method == "GET" &&
-    request.path == "/api/charger/transaction")
-{
-    response.statusCode = 200;
+        request.path == "/api/charger/transaction"){
+        response.statusCode = 200;
 
-    response.contentType = "application/json";
+        response.contentType = "application/json";
 
-    response.body =
-        ocppService_->transactionStatus().dump();
+        response.body =
+            ocppService_->transactionStatus().dump();
 
-    return response;
-}
+        return response;
+    }
+    if (request.method == "GET" && request.path == "/api/charger/history"){
+        try {
+            response.statusCode = 200;
+            response.body =
+                transactionStore_->history().dump();
+        } catch (const std::exception&) {
+            response.statusCode = 500;
+            response.body =
+                R"({"error":"History query failed"})";
+        }
+
+        return response;
+    }
 
     response.statusCode = 404;
     response.contentType = "application/json";

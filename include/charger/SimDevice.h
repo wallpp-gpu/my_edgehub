@@ -11,7 +11,7 @@ namespace charger {
 
 class SimDevice final : public IChargeDevice {
 public:
-    SimDevice();
+    explicit SimDevice(double initialEnergy = 0.0);
 
     ~SimDevice() override;
 

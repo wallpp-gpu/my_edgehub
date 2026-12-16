@@ -198,6 +198,15 @@ async def handler(websocket, path=None):
                         "Unknown transaction",
                         {}
                     ]
+            elif action == "MeterValues":
+
+                print(
+                    "[CSMS] MeterValues:",
+                    payload,
+                    flush=True
+                )
+
+                response = [3, unique_id, {}]
 
             else:
 

@@ -10,7 +10,7 @@ const char* transactionStateName(TransactionState state) noexcept{
         case TransactionState::Idle:
             return "Idle";
         case TransactionState::Authorizing:
-            return "AUthorizing";
+            return "Authorizing";
         case TransactionState::Starting:
             return "Starting";
         case TransactionState::Active:

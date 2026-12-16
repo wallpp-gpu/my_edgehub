@@ -959,3 +959,38 @@ loadSystem();
 drawPowerChart();
 
 pollCharger();
+
+
+async function loadChargeHistory() {
+
+    const list =
+        document.getElementById("chargeHistory");
+
+    try {
+        const data = await requestJson(
+            "/api/charger/history"
+        );
+
+        list.textContent = "";
+
+        for (const tx of data) {
+
+            const li = document.createElement("li");
+
+            const energy = tx.state === "Completed"
+                ? `${tx.meter_stop - tx.meter_start} Wh`
+                : "--";
+
+            li.textContent =
+                `订单 ${tx.local_id} | ` +
+                `${tx.id_tag} | ` +
+                `${energy} | ${tx.state}`;
+
+            list.appendChild(li);
+        }
+
+    } catch (error) {
+
+        list.textContent = "查询失败";
+    }
+}

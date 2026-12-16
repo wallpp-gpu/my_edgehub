@@ -4,7 +4,9 @@
 
 namespace charger {
 
-SimDevice::SimDevice(){
+SimDevice::SimDevice(double initialEnergy){
+    telemetry_.totalEnergyWh = initialEnergy;
+
     samplingThread_ = std::thread(&SimDevice::samplingLoop, this);
 }
 
