@@ -10,22 +10,33 @@
     <title>EdgeHub 管理平台</title>
 
     <link rel="stylesheet" href="/style.css">
+
+    <style>
+        .status-normal {
+            color: #4ade80;
+        }
+
+        .status-error {
+            color: #f87171;
+        }
+
+        .status-warning {
+            color: #fbbf24;
+        }
+    </style>
 </head>
 
 <body>
 
 <header>
-
     <h1>EdgeHub</h1>
 
     <p>Linux 边缘设备管理平台</p>
 
     <span id="connection">连接中...</span>
-
 </header>
 
 <nav>
-
     <button onclick="showPage('overview')">
         系统总览
     </button>
@@ -41,14 +52,11 @@
     <button onclick="showPage('events')">
         事件中心
     </button>
-
 </nav>
 
 <main>
 
-    <!-- ==========================
-         系统监控页面
-         ========================== -->
+    <!-- 系统监控页面 -->
 
     <section id="overview" class="page">
 
@@ -81,9 +89,7 @@
     </section>
 
 
-    <!-- ==========================
-         文件网盘页面
-         ========================== -->
+    <!-- 文件网盘页面 -->
 
     <section id="files" class="page" hidden>
 
@@ -120,14 +126,11 @@
     </section>
 
 
-    <!-- ==========================
-         充电桩管理页面
-         ========================== -->
+    <!-- 充电桩管理页面 -->
 
     <section id="charger" class="page" hidden>
 
         <h2>智能充电桩</h2>
-
 
         <!-- 设备控制与通信状态 -->
 
@@ -144,7 +147,7 @@
 
             </div>
 
-            <p>设备模式：软件模拟</p>
+            <p>设备模式：STM32 实物控制</p>
 
             <p>
                 底层设备状态：
@@ -172,10 +175,41 @@
                 </strong>
             </p>
 
-            <p>Modbus：尚未接入</p>
+            <!-- 第13讲：Modbus设备监控 -->
+
+            <p>
+                通信协议：
+                <strong>Modbus RTU / RS485</strong>
+            </p>
+
+            <p>
+                串口设备：
+                <strong>/dev/ttyACM0</strong>
+            </p>
+
+            <p>
+                Modbus 连接状态：
+                <strong id="charger-online">
+                    未知
+                </strong>
+            </p>
+
+            <p>
+                控制请求：
+                <strong id="charger-control-request">
+                    未知
+                </strong>
+            </p>
+
+            <p>
+                故障信息：
+                <strong id="charger-fault">
+                    未知
+                </strong>
+            </p>
 
 
-            <!-- 第8讲新增：充电卡号 -->
+            <!-- 充电卡号 -->
 
             <div class="card-input">
 
@@ -205,18 +239,14 @@
                         class="start-button"
                         onclick="controlCharger('start')"
                         disabled>
-
                     启动充电
-
                 </button>
 
                 <button id="stopChargeButton"
                         class="stop-button"
                         onclick="controlCharger('stop')"
                         disabled>
-
                     停止充电
-
                 </button>
 
             </div>
@@ -226,7 +256,7 @@
         </div>
 
 
-        <!-- 第8讲新增：当前交易信息 -->
+        <!-- 当前充电交易 -->
 
         <div class="card">
 
@@ -330,6 +360,9 @@
 
         </div>
 
+
+        <!-- 历史充电记录 -->
+
         <div class="card">
 
             <h3>历史充电记录</h3>
@@ -341,12 +374,11 @@
             <ul id="chargeHistory"></ul>
 
         </div>
+
     </section>
 
 
-    <!-- ==========================
-         事件中心页面
-         ========================== -->
+    <!-- 事件中心页面 -->
 
     <section id="events" class="page" hidden>
 
@@ -365,9 +397,7 @@
 </main>
 
 <footer>
-
     EdgeHub · Embedded Linux Management Platform
-
 </footer>
 
 <script src="/app.js"></script>

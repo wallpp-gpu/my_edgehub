@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 namespace charger {
 
 enum class DeviceState {
@@ -22,6 +24,12 @@ struct Telemetry {
     double durationSeconds{0.0};   //本次充电时长
 
     DeviceState state{DeviceState::Idle};
+
+    bool online = false;
+
+    uint16_t faultCode = 0;
+
+    uint16_t controlRequest = 0;
 };
 
 class IChargeDevice {

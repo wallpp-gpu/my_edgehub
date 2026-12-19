@@ -522,3 +522,15 @@ footer {
     color: #f87171;
     font-size: 14px;
 }
+
+.status-normal {
+    color: #16a34a;
+}
+
+.status-error {
+    color: #dc2626;
+}
+
+.status-warning {
+    color: #d97706;
+}

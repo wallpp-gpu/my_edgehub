@@ -56,6 +56,11 @@ void ModbusDevice::pollingLoop(){
 
                 telemetry_.power = telemetry_.voltage * telemetry_.current;
 
+                telemetry_.online = true;
+
+                telemetry_.faultCode = regs[4];
+
+                telemetry_.controlRequest = regs[5];
                 //3和4是什么
                 if(regs[4] != 0){
                     telemetry_.state = DeviceState::Fault;
@@ -98,6 +103,8 @@ void ModbusDevice::pollingLoop(){
                 telemetry_.state = DeviceState::Fault;
 
                 previousRunning = false;
+
+                telemetry_.online = false;
             }
         }
 

@@ -1,4 +1,3 @@
-
 // ========================================
 // 全局变量
 // ========================================
@@ -12,6 +11,17 @@ let chargerRequestPending = false;
 let chargerControlPending = false;
 
 let currentChargeState = null;
+
+let currentTransactionState = null;
+
+// 第13讲新增
+let currentDeviceOnline = false;
+
+let currentDeviceState = null;
+
+let currentFaultCode = null;
+
+let currentControlRequest = null;
 
 const chargeStateNames = {
     Available: "空闲待机",
@@ -46,7 +56,13 @@ function showPage(id) {
     }
 
     if (id === "charger") {
+
         loadCharger();
+
+        loadOcppStatus();
+
+        loadTransaction();
+
         drawPowerChart();
     }
 }
@@ -91,6 +107,20 @@ function formatDuration(seconds) {
     const secs = seconds % 60;
 
     return `${hours}h ${minutes}m ${secs}s`;
+}
+
+
+// ========================================
+// 数值格式转换
+// ========================================
+
+function formatValue(value, digits, unit) {
+
+    if (!Number.isFinite(value)) {
+        return "--";
+    }
+
+    return `${value.toFixed(digits)} ${unit}`;
 }
 
 
@@ -220,7 +250,6 @@ async function uploadFile() {
         return;
     }
 
-    // 兼容目前后端的文件名解析方式
     if (!/^[a-zA-Z0-9._-]+$/.test(file.name)
         || file.name.includes("..")
         || file.name === ".") {
@@ -282,6 +311,242 @@ async function uploadFile() {
 
 
 // ========================================
+// 第13讲：Modbus故障码解析
+// ========================================
+
+function decodeFaultCode(code) {
+
+    if (!Number.isInteger(code)
+        || code < 0
+        || code > 0xFFFF) {
+
+        return "未知";
+    }
+
+    const faults = [];
+
+    if (code & 0x0001) {
+        faults.push("过压故障");
+    }
+
+    if (code & 0x0002) {
+        faults.push("过流故障");
+    }
+
+    if (code & 0x0004) {
+        faults.push("过温故障");
+    }
+
+    if (code & 0x0008) {
+        faults.push("传感器故障");
+    }
+
+    if (code & 0x0010) {
+        faults.push("通信超时");
+    }
+
+    if (code & 0xFFE0) {
+        faults.push("未知故障");
+    }
+
+    return faults.length > 0
+        ? faults.join("、")
+        : "无故障";
+}
+
+
+// ========================================
+// 第13讲：设备监控显示
+// ========================================
+
+function renderDeviceMonitor(data) {
+
+    const onlineElement =
+        document.getElementById("charger-online");
+
+    const stateElement =
+        document.getElementById("deviceState");
+
+    const controlElement =
+        document.getElementById(
+            "charger-control-request"
+        );
+
+    const faultElement =
+        document.getElementById("charger-fault");
+
+    // 保存设备状态，供启停按钮判断使用
+
+    currentDeviceOnline =
+        data.online === true;
+
+    currentDeviceState =
+        currentDeviceOnline
+            ? data.device_state
+            : null;
+
+    currentFaultCode =
+        Number.isInteger(data.fault_code)
+        && data.fault_code >= 0
+        && data.fault_code <= 0xFFFF
+            ? data.fault_code
+            : null;
+
+    currentControlRequest =
+        currentDeviceOnline
+            ? data.control_request
+            : null;
+
+    // 显示通信状态
+
+    onlineElement.textContent =
+        data.online === true
+            ? "在线"
+            : data.online === false
+                ? "离线"
+                : "未知";
+
+    onlineElement.className =
+        currentDeviceOnline
+            ? "status-normal"
+            : "status-error";
+
+    // 离线时无法确认设备实际状态
+
+    if (!currentDeviceOnline) {
+
+        stateElement.textContent = "未知";
+
+        stateElement.className = "status-warning";
+
+        controlElement.textContent = "未知";
+
+        faultElement.textContent =
+            currentFaultCode === null
+                ? "未知"
+                : "缓存故障码：" +
+                    decodeFaultCode(currentFaultCode);
+
+        faultElement.className = "status-warning";
+
+        return;
+    }
+
+    // 实际设备状态
+
+    stateElement.textContent =
+        deviceStateNames[data.device_state]
+        || "未知";
+
+    stateElement.className =
+        data.device_state === "fault"
+            ? "status-error"
+            : data.device_state === "running"
+                ? "status-normal"
+                : "";
+
+    // 控制请求
+
+    controlElement.textContent =
+        data.control_request === 1
+            ? "请求启动"
+            : data.control_request === 0
+                ? "请求停止"
+                : "未知";
+
+    // 故障信息
+
+    faultElement.textContent =
+        decodeFaultCode(currentFaultCode);
+
+    faultElement.className =
+        currentFaultCode === null
+            ? "status-warning"
+            : currentFaultCode === 0
+                ? "status-normal"
+                : "status-error";
+}
+
+
+// ========================================
+// 第13讲：清除过期遥测数据
+// ========================================
+
+function clearChargerTelemetry() {
+
+    const telemetryIds = [
+
+        "chargeVoltage",
+
+        "chargeCurrent",
+
+        "chargeTemperature",
+
+        "chargePower",
+
+        "chargeEnergy",
+
+        "chargeDuration"
+    ];
+
+    telemetryIds.forEach(id => {
+
+        document.getElementById(id)
+            .textContent = "--";
+    });
+
+    // 清空旧功率曲线，避免误认为实时数据
+
+    powerHistory.length = 0;
+
+    drawPowerChart();
+}
+
+
+// ========================================
+// 第13讲：HTTP查询失败处理
+// ========================================
+
+function renderDeviceUnavailable() {
+
+    currentDeviceOnline = false;
+
+    currentDeviceState = null;
+
+    currentFaultCode = null;
+
+    currentControlRequest = null;
+
+    const onlineElement =
+        document.getElementById("charger-online");
+
+    onlineElement.textContent = "服务器不可达";
+
+    onlineElement.className = "status-error";
+
+    const stateElement =
+        document.getElementById("deviceState");
+
+    stateElement.textContent = "未知";
+
+    stateElement.className = "status-warning";
+
+    document.getElementById(
+        "charger-control-request"
+    ).textContent = "未知";
+
+    const faultElement =
+        document.getElementById("charger-fault");
+
+    faultElement.textContent = "无法获取";
+
+    faultElement.className = "status-warning";
+
+    clearChargerTelemetry();
+}
+
+
+// ========================================
 // 充电按钮状态管理
 // ========================================
 
@@ -294,30 +559,59 @@ function updateChargeButtons() {
         document.getElementById("stopChargeButton");
 
     const canStart = [
+
         "Idle",
+
         "Completed",
+
         "Failed"
+
     ].includes(currentTransactionState);
 
     const canStop = [
+
         "Authorizing",
+
         "Starting",
+
         "Active"
+
     ].includes(currentTransactionState);
 
+    // 第13讲新增：判断底层设备是否允许启动
+
+    const deviceReady =
+
+        currentDeviceOnline &&
+
+        currentDeviceState === "idle" &&
+
+        currentFaultCode === 0 &&
+
+        currentControlRequest === 0;
+
     startButton.disabled =
+
         chargerControlPending ||
+
         !canStart ||
+
+        !deviceReady ||
+
         currentChargeState !== "Available";
 
+    // 设备离线或故障时仍保留原有停止请求逻辑
+
     stopButton.disabled =
+
         chargerControlPending ||
+
         !canStop;
 }
 
 
 // ========================================
-// 充电状态显示
+// 充电业务状态显示
 // ========================================
 
 function updateChargeState(state) {
@@ -328,35 +622,43 @@ function updateChargeState(state) {
         document.getElementById("chargeState");
 
     element.textContent =
-        chargeStateNames[state] || state;
+        chargeStateNames[state] || state || "--";
 
     element.className = "state-badge";
 
     switch (state) {
 
         case "Available":
+
             element.classList.add(
                 "state-available"
             );
+
             break;
 
         case "Preparing":
         case "Finishing":
+
             element.classList.add(
                 "state-waiting"
             );
+
             break;
 
         case "Charging":
+
             element.classList.add(
                 "state-charging"
             );
+
             break;
 
         case "Faulted":
+
             element.classList.add(
                 "state-faulted"
             );
+
             break;
     }
 
@@ -370,7 +672,6 @@ function updateChargeState(state) {
 
 async function loadCharger() {
 
-    // 防止多个查询请求同时执行
     if (chargerRequestPending) {
         return;
     }
@@ -383,44 +684,69 @@ async function loadCharger() {
             "/api/charger/status"
         );
 
+        // 第13讲：先更新底层设备状态
+
+        renderDeviceMonitor(data);
+
+        // 更新充电业务状态和按钮
+
         updateChargeState(data.state);
 
-        document.getElementById("deviceState")
-            .textContent =
-                deviceStateNames[data.device_state]
-                || data.device_state
-                || "--";
+        // 离线时不显示过期遥测数据
+
+        if (!currentDeviceOnline) {
+
+            clearChargerTelemetry();
+
+            return;
+        }
+
+        // 电压
 
         document.getElementById("chargeVoltage")
             .textContent =
-                `${Number(data.voltage).toFixed(2)} V`;
+                formatValue(data.voltage, 2, "V");
+
+        // 电流
 
         document.getElementById("chargeCurrent")
             .textContent =
-                `${Number(data.current).toFixed(2)} A`;
+                formatValue(data.current, 2, "A");
+
+        // 温度
 
         document.getElementById("chargeTemperature")
             .textContent =
-                `${Number(data.temperature).toFixed(2)} °C`;
+                formatValue(
+                    data.temperature, 2, "°C"
+                );
+
+        // 功率
 
         document.getElementById("chargePower")
             .textContent =
-                `${Number(data.power).toFixed(2)} W`;
+                formatValue(data.power, 2, "W");
 
-        // 第四讲：累计充电电量
+        // 本次充电电量
+
         document.getElementById("chargeEnergy")
             .textContent =
-                Number.isFinite(data.energy_wh)
-                    ? `${data.energy_wh.toFixed(3)} Wh`
-                    : "--";
+                formatValue(
+                    data.energy_wh, 3, "Wh"
+                );
 
-        // 第四讲：充电时长
+        // 充电时长
+
         document.getElementById("chargeDuration")
             .textContent =
-                formatDuration(data.duration_seconds);
+                formatDuration(
+                    data.duration_seconds
+                );
 
-        // 第四讲：实时功率曲线
+        // 实时功率曲线
+
         if (Number.isFinite(data.power)) {
+
             updatePowerChart(data.power);
         }
 
@@ -436,29 +762,15 @@ async function loadCharger() {
         element.className =
             "state-badge state-faulted";
 
-        // 避免将过期数据误认为实时数据
-        const telemetryIds = [
-            "deviceState",
-            "chargeVoltage",
-            "chargeCurrent",
-            "chargeTemperature",
-            "chargePower",
-            "chargeEnergy",
-            "chargeDuration"
-        ];
-
-        telemetryIds.forEach(id => {
-            document.getElementById(id)
-                .textContent = "--";
-        });
-
-        updateChargeButtons();
+        renderDeviceUnavailable();
 
         console.error(error);
 
     } finally {
 
         chargerRequestPending = false;
+
+        updateChargeButtons();
     }
 }
 
@@ -473,8 +785,29 @@ async function controlCharger(action) {
         return;
     }
 
+    if (action !== "start" && action !== "stop") {
+        return;
+    }
+
     const result =
         document.getElementById("chargeResult");
+
+    // 再次检查按钮状态
+
+    updateChargeButtons();
+
+    const buttonId =
+        action === "start"
+            ? "startChargeButton"
+            : "stopChargeButton";
+
+    if (document.getElementById(buttonId).disabled) {
+
+        result.textContent =
+            "当前状态不允许执行此操作";
+
+        return;
+    }
 
     let url = "/api/charger/" + action;
 
@@ -502,6 +835,7 @@ async function controlCharger(action) {
     try {
 
         await requestJson(url, {
+
             method: "POST"
         });
 
@@ -515,30 +849,39 @@ async function controlCharger(action) {
 
     } finally {
 
-        chargerControlPending = false;
+        // 刷新状态期间保持按钮禁用
 
         await loadTransaction();
 
         await loadCharger();
+
+        chargerControlPending = false;
+
+        updateChargeButtons();
     }
 }
 
 
 // ========================================
-// 交易状态查询查询
+// 交易状态查询
 // ========================================
-
-let currentTransactionState = null;
 
 async function loadTransaction() {
 
     const names = {
+
         Idle: "等待交易",
+
         Authorizing: "正在授权",
+
         Starting: "正在创建交易",
+
         Active: "交易进行中",
+
         Stopping: "正在结束交易",
+
         Completed: "交易完成",
+
         Failed: "交易异常"
     };
 
@@ -599,17 +942,30 @@ async function pollCharger() {
     const page =
         document.getElementById("charger");
 
-    if (!page.hidden && !chargerControlPending) {
+    try {
 
-        await Promise.all([
-            loadCharger(),
-            loadOcppStatus(),
-            loadTransaction()
-        ]);
+        if (!page.hidden && !chargerControlPending) {
+
+            await Promise.all([
+
+                loadCharger(),
+
+                loadOcppStatus(),
+
+                loadTransaction()
+            ]);
+        }
+
+    } finally {
+
+        setTimeout(pollCharger, 1000);
     }
-
-    setTimeout(pollCharger, 1000);
 }
+
+
+// ========================================
+// OCPP状态查询
+// ========================================
 
 async function loadOcppStatus() {
 
@@ -695,7 +1051,6 @@ function updatePowerChart(power) {
 
     powerHistory.push(power);
 
-    // 限制数组长度
     if (powerHistory.length > MAX_POINTS) {
 
         powerHistory.shift();
@@ -706,7 +1061,7 @@ function updatePowerChart(power) {
 
 
 // ========================================
-// Canvas 功率曲线绘制
+// Canvas功率曲线绘制
 // ========================================
 
 function drawPowerChart() {
@@ -721,11 +1076,15 @@ function drawPowerChart() {
     }
 
     const width = canvas.width;
+
     const height = canvas.height;
 
     const paddingLeft = 65;
+
     const paddingRight = 25;
+
     const paddingTop = 25;
+
     const paddingBottom = 40;
 
     const chartWidth =
@@ -734,13 +1093,21 @@ function drawPowerChart() {
     const chartHeight =
         height - paddingTop - paddingBottom;
 
-    // 默认最大功率为40W
+    // 根据实际功率动态调整量程
+    // 适配STM32低压小功率测试
+
+    const peakPower =
+        Math.max(0, ...powerHistory);
+
     const maxPower = Math.max(
-        40,
-        Math.ceil(Math.max(0, ...powerHistory) / 10) * 10
+
+        0.1,
+
+        Math.ceil(peakPower * 10) / 10
     );
 
     // 清空上一帧
+
     ctx.clearRect(0, 0, width, height);
 
     ctx.font = "13px Arial";
@@ -748,9 +1115,9 @@ function drawPowerChart() {
     ctx.lineWidth = 1;
 
 
-    // -----------------------------
-    // 绘制横向网格和功率刻度
-    // -----------------------------
+    // ------------------------------------
+    // 横向网格和功率刻度
+    // ------------------------------------
 
     for (let i = 0; i <= 4; i++) {
 
@@ -775,16 +1142,19 @@ function drawPowerChart() {
         ctx.textAlign = "right";
 
         ctx.fillText(
-            value.toFixed(0) + " W",
+
+            value.toFixed(2) + " W",
+
             paddingLeft - 10,
+
             y + 4
         );
     }
 
 
-    // -----------------------------
-    // 绘制纵向网格和采样点刻度
-    // -----------------------------
+    // ------------------------------------
+    // 纵向网格和采样点刻度
+    // ------------------------------------
 
     for (let i = 0; i <= 5; i++) {
 
@@ -806,17 +1176,20 @@ function drawPowerChart() {
         ctx.textAlign = "center";
 
         ctx.fillText(
+
             Math.round(i * (MAX_POINTS - 1) / 5)
                 .toString(),
+
             x,
+
             height - 15
         );
     }
 
 
-    // -----------------------------
+    // ------------------------------------
     // 无采样数据
-    // -----------------------------
+    // ------------------------------------
 
     if (powerHistory.length === 0) {
 
@@ -825,8 +1198,13 @@ function drawPowerChart() {
         ctx.textAlign = "center";
 
         ctx.fillText(
-            "等待采集数据...",
+
+            currentDeviceOnline
+                ? "等待采集数据..."
+                : "设备未连接或暂无数据",
+
             width / 2,
+
             height / 2
         );
 
@@ -834,20 +1212,26 @@ function drawPowerChart() {
     }
 
 
-    // -----------------------------
-    // 将采样数据转换为坐标
-    // -----------------------------
+    // ------------------------------------
+    // 采样数据转换为坐标
+    // ------------------------------------
 
     const points = powerHistory.map(
+
         (power, index) => {
 
             const x =
+
                 paddingLeft +
+
                 index * chartWidth /
+
                 (MAX_POINTS - 1);
 
             const y =
+
                 height - paddingBottom -
+
                 power / maxPower * chartHeight;
 
             return { x, y };
@@ -855,31 +1239,41 @@ function drawPowerChart() {
     );
 
 
-    // -----------------------------
+    // ------------------------------------
     // 绘制曲线下方的渐变填充
-    // -----------------------------
+    // ------------------------------------
 
     const gradient = ctx.createLinearGradient(
+
         0,
+
         paddingTop,
+
         0,
+
         height - paddingBottom
     );
 
     gradient.addColorStop(
+
         0,
+
         "rgba(74, 222, 128, 0.30)"
     );
 
     gradient.addColorStop(
+
         1,
+
         "rgba(74, 222, 128, 0.01)"
     );
 
     ctx.beginPath();
 
     ctx.moveTo(
+
         points[0].x,
+
         height - paddingBottom
     );
 
@@ -889,7 +1283,9 @@ function drawPowerChart() {
     });
 
     ctx.lineTo(
+
         points[points.length - 1].x,
+
         height - paddingBottom
     );
 
@@ -900,9 +1296,9 @@ function drawPowerChart() {
     ctx.fill();
 
 
-    // -----------------------------
+    // ------------------------------------
     // 绘制实时功率折线
-    // -----------------------------
+    // ------------------------------------
 
     ctx.beginPath();
 
@@ -927,9 +1323,9 @@ function drawPowerChart() {
     ctx.stroke();
 
 
-    // -----------------------------
+    // ------------------------------------
     // 标记最新采样点
-    // -----------------------------
+    // ------------------------------------
 
     const lastPoint =
         points[points.length - 1];
@@ -937,16 +1333,80 @@ function drawPowerChart() {
     ctx.beginPath();
 
     ctx.arc(
+
         lastPoint.x,
+
         lastPoint.y,
+
         4,
+
         0,
+
         Math.PI * 2
     );
 
     ctx.fillStyle = "#4ade80";
 
     ctx.fill();
+}
+
+
+// ========================================
+// 历史充电记录
+// ========================================
+
+async function loadChargeHistory() {
+
+    const list =
+        document.getElementById("chargeHistory");
+
+    try {
+
+        const data = await requestJson(
+            "/api/charger/history"
+        );
+
+        list.replaceChildren();
+
+        if (data.length === 0) {
+
+            const li =
+                document.createElement("li");
+
+            li.textContent = "暂无充电记录";
+
+            list.appendChild(li);
+
+            return;
+        }
+
+        for (const tx of data) {
+
+            const li =
+                document.createElement("li");
+
+            const energy =
+                tx.state === "Completed"
+                    ? `${tx.meter_stop - tx.meter_start} Wh`
+                    : "--";
+
+            li.textContent =
+
+                `订单 ${tx.local_id} | ` +
+
+                `${tx.id_tag} | ` +
+
+                `${energy} | ${tx.state}`;
+
+            list.appendChild(li);
+        }
+
+    } catch (error) {
+
+        list.textContent = "查询失败";
+
+        console.error(error);
+    }
 }
 
 
@@ -959,38 +1419,3 @@ loadSystem();
 drawPowerChart();
 
 pollCharger();
-
-
-async function loadChargeHistory() {
-
-    const list =
-        document.getElementById("chargeHistory");
-
-    try {
-        const data = await requestJson(
-            "/api/charger/history"
-        );
-
-        list.textContent = "";
-
-        for (const tx of data) {
-
-            const li = document.createElement("li");
-
-            const energy = tx.state === "Completed"
-                ? `${tx.meter_stop - tx.meter_start} Wh`
-                : "--";
-
-            li.textContent =
-                `订单 ${tx.local_id} | ` +
-                `${tx.id_tag} | ` +
-                `${energy} | ${tx.state}`;
-
-            list.appendChild(li);
-        }
-
-    } catch (error) {
-
-        list.textContent = "查询失败";
-    }
-}

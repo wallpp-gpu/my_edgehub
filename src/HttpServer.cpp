@@ -106,6 +106,16 @@ static std::string snapshotToJson(
          << "\"duration_seconds\":"
          << data.durationSeconds
 
+         << "\"online\":"
+         << (data.online ? "true" : "false")
+         << ","
+
+         << "\"fault_code\":"
+         << data.faultCode << ","
+
+         << "\"control_request\":"
+         << data.controlRequest
+
          << "}";
 
     return json.str();

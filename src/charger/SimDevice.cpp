@@ -7,6 +7,12 @@ namespace charger {
 SimDevice::SimDevice(double initialEnergy){
     telemetry_.totalEnergyWh = initialEnergy;
 
+    telemetry_.online = true;
+
+    telemetry_.faultCode = 0;
+
+    telemetry_.controlRequest = 0;
+
     samplingThread_ = std::thread(&SimDevice::samplingLoop, this);
 }
 
@@ -38,6 +44,8 @@ bool SimDevice::start()
 
     telemetry_.totalEnergyWh = totalEnergy;
 
+    telemetry_.controlRequest = 1;
+
     telemetry_.state = DeviceState::Running;
 
     lastUpdate_ = Clock::now();
@@ -59,6 +67,8 @@ bool SimDevice::stop()
     integrateEnergy(Clock::now());
 
     telemetry_.state = DeviceState::Idle;
+
+    telemetry_.controlRequest = 0;
 
     telemetry_.voltage = 0.0;
     telemetry_.current = 0.0;
