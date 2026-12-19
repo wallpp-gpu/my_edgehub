@@ -73,6 +73,12 @@ bool ModbusMaster::transact(const std::vector<uint8_t>& request, std::vector<uin
         return fail();
     }
 
+    response.resize(2);
+
+    if(!serial_.readExact(response.data(), response.size(), deadline)){
+        return fail();
+    }
+
     if(response[0] != slaveId_){
         return fail();
     }
@@ -110,6 +116,10 @@ bool ModbusMaster::transact(const std::vector<uint8_t>& request, std::vector<uin
         return fail();
     }
 
+    if(!checkCRC(response)){
+        return fail();
+    }
+
     // 合法异常响应也表示业务请求失败
     if(function & 0x80){
         return false;
@@ -128,7 +138,7 @@ bool ModbusMaster::readHoldingRegisters(uint16_t address, uint16_t count, std::v
         slaveId_,
         0x03,
         static_cast<uint8_t>(address >> 8),
-        static_cast<uint8_t>(count >> 0xFF),
+        static_cast<uint8_t>(address & 0xFF),
         static_cast<uint8_t>(count >>8),
         static_cast<uint8_t>(count & 0xFF) 
     };
