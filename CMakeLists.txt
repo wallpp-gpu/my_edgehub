@@ -46,6 +46,9 @@ add_executable(edgehub_server
     src/v3_server_bridge.cpp
     src/charger/SimDevice.cpp
     src/charger/ChargeController.cpp
+    src/communication/SerialPort.cpp
+    src/communication/ModbusMaster.cpp
+    src/charger/ModbusDevice.cpp
 )
 
 target_include_directories(edgehub_server PRIVATE include)

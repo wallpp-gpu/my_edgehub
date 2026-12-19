@@ -3,7 +3,6 @@
 #include "Connection.h"
 #include "ConnectionManager.h"
 #include "LegacyApi.h"
-#include "charger/SimDevice.h"
 
 #include <iostream>
 #include <iomanip>
@@ -479,7 +478,7 @@ HttpServer::HttpServer(std::uint16_t port):port_(port),listenSocket_(), epoll_(6
 
     transactionStore_ = std::make_unique<ocpp::TransactionStore>("data/charging.db");
 
-    auto device = std::make_unique<charger::SimDevice>(transactionStore_->loadEnergy());
+    auto device = std::make_unique<charger::ModbusDevice>("/dev/ttyACM0", transactionStore_->loadEnergy());
 
     chargeController_ = std::make_unique<charger::ChargeController>(std::move(device));
 

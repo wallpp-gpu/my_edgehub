@@ -1,8 +1,6 @@
 #ifndef EDGEHUB_HTTP_SERVER_H
 #define EDGEHUB_HTTP_SERVER_H
 
-#include <cstdint>
-
 #include "Epoll.h"
 #include "Socket.h"
 #include "ConnectionManager.h"
@@ -11,13 +9,14 @@
 #include "CompletionQueue.h"
 #include "charger/ChargeController.h"
 #include "ocpp/TransactionStore.h"
-
+#include "charger/SimDevice.h"
+#include "charger/IChargeDevice.h"
+#include "charger/ModbusDevice.h"
 #include "ocpp/OcppService.h"
 
 #include <sys/eventfd.h>
-
 #include <memory>
-#include "charger/IChargeDevice.h"
+#include <cstdint>
 
 class HttpServer{
 public:
