@@ -175,3 +175,14 @@ target_link_libraries(
     PRIVATE
     edgehub_ocpp
 )
+
+#camera_demo
+add_executable(camera_demo
+    src/media/V4L2Camera.cpp
+    examples/camera_demo.cpp
+)
+
+target_include_directories(camera_demo
+    PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
